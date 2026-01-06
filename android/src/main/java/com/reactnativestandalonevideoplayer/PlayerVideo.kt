@@ -5,18 +5,15 @@ import android.net.Uri
 import android.os.Handler
 import android.util.Log
 import com.google.android.exoplayer2.C
-import com.google.android.exoplayer2.ExoPlaybackException
+import com.google.android.exoplayer2.ExoPlayer
+import com.google.android.exoplayer2.MediaItem
 import com.google.android.exoplayer2.Player
-import com.google.android.exoplayer2.SimpleExoPlayer
-import com.google.android.exoplayer2.source.ExtractorMediaSource
 import com.google.android.exoplayer2.source.MediaSource
 import com.google.android.exoplayer2.source.ProgressiveMediaSource
 import com.google.android.exoplayer2.source.hls.HlsMediaSource
 import com.google.android.exoplayer2.upstream.DataSource
-import com.google.android.exoplayer2.upstream.DefaultBandwidthMeter
-import com.google.android.exoplayer2.upstream.DefaultDataSourceFactory
-import com.google.android.exoplayer2.util.Util
-import com.google.android.exoplayer2.video.VideoListener
+import com.google.android.exoplayer2.upstream.DefaultDataSource
+import com.google.android.exoplayer2.video.VideoSize
 
 
 //
@@ -34,7 +31,7 @@ class PlayerVideo(val context: Context) {
 
   //
 
-  val player = SimpleExoPlayer.Builder(context).build()
+  val player = ExoPlayer.Builder(context).build()
 
   var autoplay: Boolean = true
 
@@ -98,22 +95,22 @@ class PlayerVideo(val context: Context) {
     Log.d("PlayerVideo", "load = ${url}")
 
     // Produces DataSource instances through which media data is loaded.
-    val dataSourceFactory: DataSource.Factory = DefaultDataSourceFactory(
-      context,
-      Util.getUserAgent(context, context.packageName)
-    )
+    val dataSourceFactory: DataSource.Factory = DefaultDataSource.Factory(context)
+
+    val mediaItem = MediaItem.fromUri(Uri.parse(url))
 
     // This is the MediaSource representing the media to be played.
     val hlsMediaSource = HlsMediaSource.Factory(dataSourceFactory)
-      .createMediaSource(Uri.parse(url))
+      .createMediaSource(mediaItem)
 
     val httpMediaSource = ProgressiveMediaSource.Factory(dataSourceFactory)
-      .createMediaSource(Uri.parse(url))
+      .createMediaSource(mediaItem)
 
     val mediaSource = if(isHls) hlsMediaSource else httpMediaSource
 
     // Prepare the player with the source.
-    player.prepare(mediaSource)
+    player.setMediaSource(mediaSource)
+    player.prepare()
 
     player.playWhenReady = autoplay
     player.repeatMode = if(loop) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
@@ -122,9 +119,9 @@ class PlayerVideo(val context: Context) {
     setStatus(PlayerVideoStatus.new)
 
     // listeners
-    player.addListener(object: Player.EventListener {
-      override fun onPlayerStateChanged(playWhenReady: Boolean, playbackState: Int) {
-        Log.d("PlayerVideo", "onPlayerStateChanged = ${playbackState}")
+    player.addListener(object: Player.Listener {
+      override fun onPlaybackStateChanged(playbackState: Int) {
+        Log.d("PlayerVideo", "onPlaybackStateChanged = ${playbackState}")
 
         when(playbackState) {
           Player.STATE_IDLE -> setStatus(PlayerVideoStatus.none)
@@ -136,12 +133,10 @@ class PlayerVideo(val context: Context) {
           }
         }
       }
-    })
 
-    player.addVideoListener(object: VideoListener {
-      override fun onVideoSizeChanged(width: Int, height: Int, unappliedRotationDegrees: Int, pixelWidthHeightRatio: Float) {
-        Log.d("PlayerView", "onVideoSizeChanged width=${width}, height=${height}")
-        videoSizeChanged?.invoke(width, height)
+      override fun onVideoSizeChanged(videoSize: VideoSize) {
+        Log.d("PlayerView", "onVideoSizeChanged width=${videoSize.width}, height=${videoSize.height}")
+        videoSizeChanged?.invoke(videoSize.width, videoSize.height)
       }
     })
 
