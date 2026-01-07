@@ -4,7 +4,6 @@ import {
   NativeModules,
   requireNativeComponent,
 } from 'react-native';
-import {} from 'react-native';
 
 // - - - - - -
 
@@ -21,7 +20,11 @@ type StandaloneVideoPlayerType = {
     isSilent: boolean
   ): void;
 
-  setVolume(volume: number): void;
+  setVolume(instance: number, volume: number): void;
+
+  getMuted(instance: number): Promise<boolean>;
+
+  setMuted(instance: number, muted: boolean): void;
 
   seek(instance: number, position: number): void;
 
@@ -38,7 +41,7 @@ type StandaloneVideoPlayerType = {
   getDuration(instance: number): Promise<number>;
   getProgress(instance: number): Promise<number>;
 
-  clear(): void;
+  clear?(): void;
 };
 
 const PlayerVideoManager = StandaloneVideoPlayer as StandaloneVideoPlayerType;
@@ -189,6 +192,24 @@ function useVideoPlayer(playerInstance = 0) {
     return CurrentVideoId[playerInstance];
   }, [playerInstance]);
 
+  const setVolume = useCallback(
+    (volume: number) => {
+      PlayerVideoManager.setVolume(playerInstance, volume);
+    },
+    [playerInstance]
+  );
+
+  const setMuted = useCallback(
+    (muted: boolean) => {
+      PlayerVideoManager.setMuted(playerInstance, muted);
+    },
+    [playerInstance]
+  );
+
+  const getMuted = useCallback((): Promise<boolean> => {
+    return PlayerVideoManager.getMuted(playerInstance);
+  }, [playerInstance]);
+
   return useMemo(
     () => ({
       play,
@@ -199,8 +220,11 @@ function useVideoPlayer(playerInstance = 0) {
       seekForward,
       seekRewind,
       getCurrentVideoId,
+      setVolume,
+      setMuted,
+      getMuted,
     }),
-    [getCurrentVideoId, load, pause, play, seek, seekForward, seekRewind, stop]
+    [getCurrentVideoId, getMuted, load, pause, play, seek, seekForward, seekRewind, setMuted, setVolume, stop]
   );
 }
 
